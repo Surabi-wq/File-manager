@@ -38,8 +38,8 @@ object AdbTcpClient {
    val output = DataOutputStream(socket.getOutputStream())
    send(output, CNXN, 0x01000000, MAX_DATA, "host::features=shell_v2,cmd,stat_v2,ls_v2;".toByteArray() + byteArrayOf(0))
    var connected = false
-   repeat(4) {
-    if (connected) return@repeat
+   var attempts = 0
+   while (!connected && attempts++ < 4) {
     val packet = read(input)
     when (packet.command) {
      CNXN -> connected = true
@@ -55,10 +55,11 @@ object AdbTcpClient {
    }
    if (!connected) {
     send(output, AUTH, RSAPUBLICKEY, 0, adbPublicKey(pair) + " NexaFiles@Android\u0000".toByteArray())
-    repeat(4) {
+    attempts = 0
+    while (!connected && attempts++ < 4) {
      val packet = read(input)
-     if (packet.command == CNXN) { connected = true; return@repeat }
-     if (packet.command == AUTH && packet.arg0 == TOKEN) {
+     if (packet.command == CNXN) connected = true
+     else if (packet.command == AUTH && packet.arg0 == TOKEN) {
       val signer = Signature.getInstance("SHA1withRSA")
       signer.initSign(pair.private); signer.update(packet.data)
       send(output, AUTH, SIGNATURE, 0, signer.sign())
