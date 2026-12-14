@@ -57,6 +57,7 @@ fun FileBrowserScreen() {
  var showAnalyzer by remember { mutableStateOf(false) }
  var showRoot by remember { mutableStateOf(false) }
  var showUsb by remember { mutableStateOf(false) }
+ var showMtp by remember { mutableStateOf(false) }
  var showNetwork by remember { mutableStateOf(false) }
  var showFtpServer by remember { mutableStateOf(false) }
  var showAdb by remember { mutableStateOf(false) }
@@ -300,7 +301,8 @@ fun FileBrowserScreen() {
 
  if (showAnalyzer) root?.let { AnalyzerDialog(it) { showAnalyzer = false } }
  if (showRoot) RootBrowserDialog { showRoot = false }
- if (showUsb) UsbDevicesDialog(onDismiss = { showUsb = false }, onBrowse = { showUsb = false; folderPicker.launch(null) })
+ if (showUsb) UsbDevicesDialog(onDismiss = { showUsb = false }, onBrowse = { showUsb = false; folderPicker.launch(null) }, onMtp = { showUsb = false; showMtp = true })
+ if (showMtp) MtpExplorerDialog { showMtp = false }
  if (showNetwork) NetworkBrowserDialog { showNetwork = false }
  if (showFtpServer) FtpServerDialog { showFtpServer = false }
  if (showAdb) AdbDialog { showAdb = false }
