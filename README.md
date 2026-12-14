@@ -3,7 +3,7 @@
 Nexa Files is a native Android file manager built with Kotlin and Jetpack Compose. Its design follows familiar Android file-management patterns while keeping advanced access behind explicit user actions.
 
 - Application ID: `com.surabi.nexafiles`
-- Version: `1.2.1`
+- Version: `1.2.2`
 - Minimum Android: 8.0 (API 26)
 - Target SDK: 35
 - UI: Kotlin + Jetpack Compose + Material 3
@@ -12,7 +12,7 @@ Nexa Files is a native Android file manager built with Kotlin and Jetpack Compos
 
 ### Standard file management
 - SAF tree selection with persistable user-granted access.
-- Folder navigation, breadcrumb navigation, in-folder search and refresh.
+- Folder navigation, breadcrumb navigation, in-folder search and refresh.\n- Deep recursive filename search inside the user-selected SAF tree; with explicit Android All files access, search the primary shared internal-storage tree. The search is cancellable and bounded to 500 results, 50,000 folders and 80 levels, and reports inaccessible folders.
 - Hidden dot-file visibility toggle (subject to what the selected document provider exposes).
 - Multi-select, select visible items, copy, move and confirmed delete.
 - Create folder, rename and file/folder properties.
