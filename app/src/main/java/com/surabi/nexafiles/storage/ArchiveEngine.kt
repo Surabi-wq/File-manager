@@ -16,13 +16,13 @@ object ArchiveEngine {
  }
  private fun addDocument(context: Context, zip: ZipOutputStream, doc: DocumentFile, entryName: String) {
   if (doc.isDirectory) { val prefix = entryName.trimEnd('/') + "/"; zip.putNextEntry(ZipEntry(prefix)); zip.closeEntry(); doc.listFiles().forEach { addDocument(context, zip, it, prefix + (it.name ?: "item")) } }
-  else { zip.putNextEntry(ZipEntry(entryName)); context.contentResolver.openInputStream(doc.uri)?.use { it.copyTo(zip) } ?: error("Cannot read \${doc.name}"); zip.closeEntry() }
+  else { zip.putNextEntry(ZipEntry(entryName)); context.contentResolver.openInputStream(doc.uri)?.use { it.copyTo(zip) } ?: error("Cannot read ${doc.name}"); zip.closeEntry() }
  }
  fun extractZip(context: Context, archive: DocumentFile, destination: DocumentFile): Int {
   require(destination.canWrite()) { "Destination is not writable." }; var count = 0
   context.contentResolver.openInputStream(archive.uri).use { raw -> ZipInputStream(BufferedInputStream(raw ?: error("Cannot read ZIP"))).use { zip ->
-   while (true) { val entry = zip.nextEntry ?: break; val clean = entry.name.replace('\\\\', '/').trimEnd('/')
-    require(clean.isNotBlank() && !clean.startsWith("/") && clean.split('/').none { it == ".." || it.isBlank() }) { "Unsafe ZIP entry rejected: \${entry.name}" }
+   while (true) { val entry = zip.nextEntry ?: break; val clean = entry.name.replace('\\', '/').trimEnd('/')
+    require(clean.isNotBlank() && !clean.startsWith("/") && clean.split('/').none { it == ".." || it.isBlank() }) { "Unsafe ZIP entry rejected: ${entry.name}" }
     val parts = clean.split('/'); var parent = destination
     parts.dropLast(1).forEach { part -> parent = parent.findFile(part) ?: parent.createDirectory(part) ?: error("Cannot create folder $part") }
     val leaf = parts.last()
@@ -37,7 +37,7 @@ object ArchiveEngine {
  private fun uniqueName(parent: DocumentFile, name: String): String {
   if (parent.findFile(name) == null) return name
   val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length; var i = 1
-  while (parent.findFile("\${name.substring(0, dot)} ($i)\${name.substring(dot)}") != null) i++
-  return "\${name.substring(0, dot)} ($i)\${name.substring(dot)}"
+  while (parent.findFile("${name.substring(0, dot)} ($i)${name.substring(dot)}") != null) i++
+  return "${name.substring(0, dot)} ($i)${name.substring(dot)}"
  }
 }
