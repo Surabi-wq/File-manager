@@ -1,6 +1,7 @@
 package com.surabi.nexafiles.ui
 
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import com.surabi.nexafiles.storage.ArchiveEngine
+import com.surabi.nexafiles.storage.FileHistoryStore
 import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
@@ -61,6 +63,8 @@ fun FileBrowserScreen() {
  var showNetwork by remember { mutableStateOf(false) }
  var showFtpServer by remember { mutableStateOf(false) }
  var showAdb by remember { mutableStateOf(false) }
+ var showHistory by remember { mutableStateOf(false) }
+ var previewTarget by remember { mutableStateOf<DocumentFile?>(null) }
  val scope = rememberCoroutineScope()
 
  val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -115,6 +119,7 @@ fun FileBrowserScreen() {
      Text(current?.name ?: "Your files, organized", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     } },
     actions = {
+     IconButton(onClick = { showHistory = true }) { Icon(Icons.Default.Bookmark, contentDescription = "Recent files and bookmarks") }
      IconButton(onClick = { showHidden = !showHidden }) { Icon(if (showHidden) Icons.Default.VisibilityOff else Icons.Default.Visibility, contentDescription = "Toggle hidden files") }
      IconButton(onClick = { selectedUris = if (selectedUris.isEmpty()) files.map { it.uri.toString() }.toSet() else emptySet() }, enabled = current != null) {
       Icon(Icons.Default.CheckCircle, contentDescription = "Select files")
@@ -149,7 +154,9 @@ fun FileBrowserScreen() {
     placeholder = { Text("Search in this folder") }, leadingIcon = { Icon(Icons.Default.Search, null) },
     trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "Clear search") } },
     singleLine = true, shape = RoundedCornerShape(18.dp))
-   Spacer(Modifier.height(12.dp))
+   Spacer(Modifier.height(8.dp))
+   StorageCapacityCard()
+   Spacer(Modifier.height(8.dp))
    if (path.isNotEmpty()) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
      Text("Storage", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
@@ -217,10 +224,11 @@ fun FileBrowserScreen() {
         selectedUris = if (selectedUris.contains(key)) selectedUris - key else selectedUris + key
        } else if (file.isDirectory) { current = file; path = path + file; query = "" }
        else try {
+        FileHistoryStore.addRecent(context, file)
         val mime = context.contentResolver.getType(file.uri) ?: "*/*"
         context.startActivity(Intent(Intent.ACTION_VIEW).apply { setDataAndType(file.uri, mime); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) })
        } catch (_: Exception) { message = "No app can open this file." }
-      }, onCopy = { transferItems = listOf(file); transferMove = false; transferPicker.launch(null) },
+      }, onPreview = { previewTarget = file }, onBookmark = { FileHistoryStore.addBookmark(context, file); message = "Added to bookmarks." }, onCopy = { transferItems = listOf(file); transferMove = false; transferPicker.launch(null) },
        onMove = { transferItems = listOf(file); transferMove = true; transferPicker.launch(null) },
        onExtract = {
         if (!file.name.orEmpty().endsWith(".zip", true)) message = "Only ZIP archives are supported."
@@ -306,6 +314,18 @@ fun FileBrowserScreen() {
  if (showNetwork) NetworkBrowserDialog { showNetwork = false }
  if (showFtpServer) FtpServerDialog { showFtpServer = false }
  if (showAdb) AdbDialog { showAdb = false }
+ if (showHistory) FileHistoryDialog(onDismiss = { showHistory = false }, onOpen = { entry ->
+  showHistory = false
+  val doc = DocumentFile.fromSingleUri(context, Uri.parse(entry.uri))
+  if (doc != null && doc.exists()) {
+   if (doc.isDirectory) { root = doc; current = doc; path = listOf(doc); query = ""; selectedUris = emptySet() }
+   else runCatching {
+    val mime = context.contentResolver.getType(doc.uri) ?: "*/*"
+    context.startActivity(Intent(Intent.ACTION_VIEW).apply { setDataAndType(doc.uri, mime); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) })
+   }.onFailure { message = "Cannot open this recent file: " + (it.localizedMessage ?: "unknown error") }
+  } else message = "This saved location is no longer available. Re-select its storage folder."
+ })
+ previewTarget?.let { FilePreviewDialog(it) { previewTarget = null } }
  message?.let { msg -> AlertDialog(onDismissRequest = { message = null }, title = { Text("Nexa Files") }, text = { Text(msg) }, confirmButton = { TextButton(onClick = { message = null }) { Text("OK") } }) }
 }
 
@@ -323,7 +343,7 @@ private fun WelcomePanel(onChoose: () -> Unit) {
 }
 
 @Composable
-private fun FileRow(file: DocumentFile, selected: Boolean, onSelect: () -> Unit, onOpen: () -> Unit, onCopy: () -> Unit, onMove: () -> Unit, onExtract: () -> Unit, onProperties: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+private fun FileRow(file: DocumentFile, selected: Boolean, onSelect: () -> Unit, onOpen: () -> Unit, onPreview: () -> Unit, onBookmark: () -> Unit, onCopy: () -> Unit, onMove: () -> Unit, onExtract: () -> Unit, onProperties: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
  var expanded by remember { mutableStateOf(false) }
  val isFolder = file.isDirectory
  val icon = when {
@@ -338,7 +358,8 @@ private fun FileRow(file: DocumentFile, selected: Boolean, onSelect: () -> Unit,
  Surface(shape = RoundedCornerShape(16.dp), color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
   Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
    Checkbox(checked = selected, onCheckedChange = { onSelect() })
-   Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+   if (file.type?.startsWith("image/") == true || file.type?.startsWith("video/") == true) FileThumbnail(file, Modifier.size(42.dp))
+   else Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
     Icon(icon, null, tint = if (isFolder) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary)
    }
    Spacer(Modifier.width(10.dp))
@@ -350,6 +371,8 @@ private fun FileRow(file: DocumentFile, selected: Boolean, onSelect: () -> Unit,
     IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More options") }
     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
      DropdownMenuItem(text = { Text("Open") }, onClick = { expanded = false; onOpen() }, leadingIcon = { Icon(Icons.Default.OpenInNew, null) })
+     DropdownMenuItem(text = { Text("Preview") }, onClick = { expanded = false; onPreview() }, leadingIcon = { Icon(Icons.Default.Visibility, null) })
+     DropdownMenuItem(text = { Text("Add bookmark") }, onClick = { expanded = false; onBookmark() }, leadingIcon = { Icon(Icons.Default.BookmarkAdd, null) })
      DropdownMenuItem(text = { Text("Copy to…") }, onClick = { expanded = false; onCopy() }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) })
      DropdownMenuItem(text = { Text("Move to…") }, onClick = { expanded = false; onMove() }, leadingIcon = { Icon(Icons.Default.DriveFileMove, null) })
      if (file.name.orEmpty().endsWith(".zip", true)) DropdownMenuItem(text = { Text("Extract here") }, onClick = { expanded = false; onExtract() }, leadingIcon = { Icon(Icons.Default.Unarchive, null) })
