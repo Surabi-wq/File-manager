@@ -125,7 +125,9 @@ object DeepSearchEngine {
                 break
             }
             val (folder, depth) = stack.removeLast()
-            val canonical = runCatching { folder.canonicalPath }.getOrElse {
+            val canonical = try {
+                folder.canonicalPath
+            } catch (_: Exception) {
                 inaccessible++
                 continue
             }
