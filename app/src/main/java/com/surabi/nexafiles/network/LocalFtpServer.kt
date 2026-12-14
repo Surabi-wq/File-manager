@@ -115,7 +115,7 @@ object LocalFtpServer {
         val name = argument.substringAfterLast('/')
         if (name.isBlank() || name == "." || name == "..") reply(553, "Invalid file name")
         else {
-         val parent = resolve(argument.substringBeforeLast('/', "").ifBlank { current })
+         val parent = resolve(parentPath(argument))
          if (parent == null || !parent.isDirectory || !parent.canWrite()) reply(550, "Destination unavailable")
          else transfer(reply, client) { data ->
           val existing = parent.findFile(name)
@@ -162,6 +162,7 @@ object LocalFtpServer {
    finally { runCatching { dataServer.close() } }
   }
   private fun closePassive() { runCatching { passive?.close() }; passive = null }
+  private fun parentPath(raw: String): String { val parent = raw.substringBeforeLast('/', ""); return if (parent.isBlank()) { if (raw.startsWith("/")) "/" else current } else parent }
   private fun normalize(raw: String): String {
    val parts = if (raw.startsWith("/")) mutableListOf() else current.split('/').filter { it.isNotBlank() }.toMutableList()
    raw.split('/').forEach { part -> when (part) { "", "." -> Unit; ".." -> if (parts.isNotEmpty()) parts.removeAt(parts.lastIndex); else -> parts.add(part) } }
