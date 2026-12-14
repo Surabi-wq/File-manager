@@ -12,7 +12,8 @@ Nexa Files is a native Android file manager built with Kotlin and Jetpack Compos
 
 ### Standard file management
 - SAF tree selection with persistable user-granted access.
-- Folder navigation, breadcrumb navigation, in-folder search and refresh.\n- Deep recursive filename search inside the user-selected SAF tree; with explicit Android All files access, search the primary shared internal-storage tree. The search is cancellable and bounded to 500 results, 50,000 folders and 80 levels, and reports inaccessible folders.
+- Folder navigation, breadcrumb navigation, in-folder search and refresh.
+- Deep recursive filename search inside the user-selected SAF tree; with explicit Android All files access, search the primary shared internal-storage tree. The search is cancellable and bounded to 500 results, 50,000 folders and 80 levels, and reports inaccessible folders.
 - Hidden dot-file visibility toggle (subject to what the selected document provider exposes).
 - Multi-select, select visible items, copy, move and confirmed delete.
 - Create folder, rename and file/folder properties.
@@ -23,9 +24,9 @@ Nexa Files is a native Android file manager built with Kotlin and Jetpack Compos
 ### Archive
 - Create ZIP archives from one or more selected files/folders entirely inside Nexa Files.
 - Extract ZIP archives into the current selected directory entirely inside Nexa Files.
-- ZIP extraction rejects absolute paths, traversal, malformed path segments and file/folder collisions; it uses collision-safe names and removes files/folders created by a failed extraction.\n- ZIP extraction is bounded to 20,000 entries, 512 MiB per file and 2 GiB total uncompressed data to reduce ZIP-bomb and resource-exhaustion risk.
+- ZIP extraction rejects absolute paths, traversal, malformed path segments and file/folder collisions; it uses collision-safe names and removes files/folders created by a failed extraction.
+- ZIP extraction is bounded to 20,000 entries, 512 MiB per file and 2 GiB total uncompressed data to reduce ZIP-bomb and resource-exhaustion risk.
 - 7z, RAR, TAR and split-volume archive support are not implemented yet; this build must not be described as a full ZArchiver replacement.
-- Extraction rejects absolute paths and parent-directory traversal entries and uses collision-safe names.
 
 ### Root explorer
 - Optional root explorer using `su`; no root request is made until the user opens it.
