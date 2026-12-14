@@ -184,6 +184,7 @@ fun NetworkBrowserDialog(onDismiss: () -> Unit) {
  var password by remember { mutableStateOf("") }
  var basePath by remember { mutableStateOf("/") }
  var knownHosts by remember { mutableStateOf("") }
+ var status by remember { mutableStateOf("") }
  val knownHostsPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
   if (uri != null) runCatching {
    val target = java.io.File(context.filesDir, "sftp_known_hosts")
@@ -194,7 +195,6 @@ fun NetworkBrowserDialog(onDismiss: () -> Unit) {
  var connection by remember { mutableStateOf<RemoteConnection?>(null) }
  var path by remember { mutableStateOf("/") }
  var entries by remember { mutableStateOf<List<RemoteEntry>>(emptyList()) }
- var status by remember { mutableStateOf("") }
  var busy by remember { mutableStateOf(false) }
  var selected by remember { mutableStateOf<RemoteEntry?>(null) }
  val scope = rememberCoroutineScope()
