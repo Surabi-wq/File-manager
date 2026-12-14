@@ -309,8 +309,6 @@ fun NetworkBrowserDialog(onDismiss: () -> Unit) {
    }
   }
  }
-}
-
  if (createRemoteFolder) AlertDialog(onDismissRequest = { createRemoteFolder = false }, title = { Text("Create remote folder") },
   text = { OutlinedTextField(remoteFolderName, { remoteFolderName = it }, label = { Text("Folder name") }, singleLine = true) },
   confirmButton = { TextButton(onClick = {
@@ -349,6 +347,7 @@ fun NetworkBrowserDialog(onDismiss: () -> Unit) {
    deleteRemoteTarget = null
   }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
   dismissButton = { TextButton(onClick = { deleteRemoteTarget = null }) { Text("Cancel") } })
+}
 
 private fun humanSize(bytes: Long): String {
  if (bytes < 1024) return bytes.toString() + " B"
