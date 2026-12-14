@@ -1,51 +1,72 @@
 # Nexa Files
 
-**Nexa Files** is a native Android file manager with a familiar, Material-based interface.
+Nexa Files is a native Android file manager built with Kotlin and Jetpack Compose. Its design follows familiar Android file-management patterns while keeping advanced access behind explicit user actions.
 
 - Application ID: `com.surabi.nexafiles`
-- Version: `1.0.0`
+- Version: `1.1.0`
 - Minimum Android: 8.0 (API 26)
 - Target SDK: 35
-- Language/UI: Kotlin + Jetpack Compose
+- UI: Kotlin + Jetpack Compose + Material 3
 
-## Current implementation
+## Implemented capabilities
 
-The first implementation milestone provides:
+### Standard file management
+- SAF tree selection with persistable user-granted access.
+- Folder navigation, breadcrumb navigation, in-folder search and refresh.
+- Hidden dot-file visibility toggle (subject to what the selected document provider exposes).
+- Multi-select, select visible items, copy, move and confirmed delete.
+- Create folder, rename and file/folder properties.
+- Image and video thumbnails; text, image and video preview; other formats open through Android handlers.
+- Recent files and bookmarks.
+- Internal storage capacity indicator and recursive analysis of the selected SAF tree.
 
-- SAF folder selection with persistable user-granted access.
-- Folder navigation and breadcrumb navigation.
-- Search within the currently opened directory.
-- File-type icons and file-size labels.
-- Opening files through Android's installed document handlers.
-- Create folder, rename and delete, with confirmation before deletion.
-- SAF-to-SAF copy and move for files and folders, with collision-safe destination names.
-- File/folder properties: MIME type, size, modification time, read/write capability and document URI.
-- A custom Nexa Files launcher icon.
-- GitHub Actions build that publishes an artifact named `Nexa-Files` containing `Nexa-Files.apk`.
+### Archive
+- Create ZIP archives from one or more selected files/folders.
+- Extract one or more ZIP archives into the current selected directory.
+- Extraction rejects absolute paths and parent-directory traversal entries and uses collision-safe names.
 
-## Build
+### Root explorer
+- Optional root explorer using `su`; no root request is made until the user opens it.
+- Browse root filesystem and inspect permission strings and sizes.
+- Root create-folder, rename, copy and delete actions.
+- Writes to protected system trees such as `/system`, `/data`, `/vendor`, `/apex`, `/proc` and `/sys` are blocked. Device policy, SELinux and the installed superuser manager still determine effective access.
 
-The workflow uses JDK 17 and Gradle 8.9:
+### USB, OTG and MTP
+- USB device detection through Android USB Host APIs.
+- Direct MTP/PTP explorer for compatible still-image USB interfaces, with device authorization, storage selection, browsing, folder creation, upload, download and delete.
+- USB mass-storage/OTG and Android phone MTP providers can also be opened through Android's system document-tree picker. Device support and cable/host capability vary.
+
+### ADB
+- Authenticated legacy ADB-over-TCP shell, using an app-generated RSA key and the target device's authorization prompt.
+- ADB push/pull file transfer using chunked base64 over the authenticated shell stream.
+- Requires ADB TCP/IP to be enabled on the target (commonly port 5555). Android 11+ Wireless Debugging QR/pairing transport and direct USB ADB transport are not implemented in this milestone.
+
+### Network storage
+- FTP client: browse, upload, download, create folder, rename and delete.
+- SFTP client: browse, upload, download, create folder, rename and delete; server identity is checked against an imported `known_hosts` file.
+- WebDAV client: browse, upload, download, create folder, rename and delete; HTTPS is required.
+- Local FTP server: runs as a foreground service, exposes only a folder explicitly selected through SAF, and requires a username and a password of at least 10 characters.
+- FTP is unencrypted. Use the FTP client/server only on a trusted network; prefer SFTP or HTTPS WebDAV where possible.
+
+## Access and safety model
+
+- Broad all-files access is not silently requested. Standard browsing uses Android's Storage Access Framework and only the selected tree is exposed.
+- Root operations require an installed and authorized `su` implementation. Protected system locations are read-only in Nexa Files.
+- MTP and USB access require explicit Android USB permission.
+- ADB access requires explicit RSA authorization on the target device.
+- Network servers and clients are user initiated. Local FTP server access is scoped to the chosen SAF directory and protected by login credentials.
+- File operations can still fail when a document provider, remote server, USB device, root manager or Android policy denies the requested operation.
+
+## Build and distribution
+
+The GitHub Actions workflow uses JDK 17 and Gradle 8.9:
 
 ```bash
 gradle --no-daemon :app:assembleDebug
 ```
 
-The CI artifact is a debug-signed APK renamed for distribution. It is not signed with a production release key. A production release requires a securely supplied signing key.
+CI uploads an artifact named `Nexa-Files` containing `Nexa-Files.apk`. This is a debug-signed test build renamed for distribution, not a production release signed with an owner-controlled release key. A production release requires a securely supplied signing key and device-level QA.
 
-## Access model and safety
+## Quality status and remaining validation
 
-Broad storage access is not silently granted. The initial file browser uses Android's Storage Access Framework, so users choose the directory tree the app may access. Access is limited by Android, the selected document provider, and the device's permissions.
-
-## Planned milestones
-
-The following are not yet implemented and must not be treated as available features:
-
-1. Multi-select, copy/move, archive extraction/creation and storage analysis.
-2. SD card/USB OTG refinements and advanced metadata/hidden-file support.
-3. Optional root adapter with explicit user authorization and protected system-path warnings.
-4. MTP/ADB integration with user-authorized device connections.
-5. Authenticated FTP/SFTP/WebDAV clients and controlled local sharing.
-6. Device/API-level QA, accessibility and performance testing.
-
-Network, root, ADB and MTP UI entry points are not presented as working integrations until their respective engines are implemented and tested.
+The repository CI verifies compilation and APK packaging. Physical-device QA is still required for USB/MTP device compatibility, root/SU variations, ADB target configurations, FTP passive-mode routing, SFTP host-key provisioning and WebDAV server interoperability. The application does not claim these device-dependent paths have been tested across every Android vendor or version.
