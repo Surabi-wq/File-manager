@@ -95,7 +95,7 @@ object LocalFtpServer {
        "LIST", "NLST" -> {
         val target = if (argument.isBlank()) resolve(current) else resolve(argument)
         if (target == null || !target.isDirectory) reply(550, "Directory unavailable")
-        else transfer(reply, client) { data ->
+        else transfer(::reply, client) { data ->
          val rows = target.listFiles().joinToString("") { item ->
           val name = item.name ?: "unnamed"
           if (command == "NLST") name + "\r\n"
@@ -107,7 +107,7 @@ object LocalFtpServer {
        "RETR" -> {
         val file = resolve(argument)
         if (file == null || file.isDirectory) reply(550, "File unavailable")
-        else transfer(reply, client) { data ->
+        else transfer(::reply, client) { data ->
          context.contentResolver.openInputStream(file.uri).use { input -> (input ?: error("Cannot read source file")).copyTo(data.getOutputStream()) }
         }
        }
@@ -117,7 +117,7 @@ object LocalFtpServer {
         else {
          val parent = resolve(parentPath(argument))
          if (parent == null || !parent.isDirectory || !parent.canWrite()) reply(550, "Destination unavailable")
-         else transfer(reply, client) { data ->
+         else transfer(::reply, client) { data ->
           val existing = parent.findFile(name)
           require(existing == null || !existing.isDirectory) { "A folder already has this name." }
           val out = existing ?: parent.createFile("application/octet-stream", name) ?: error("Cannot create destination")
@@ -165,7 +165,13 @@ object LocalFtpServer {
   private fun parentPath(raw: String): String { val parent = raw.substringBeforeLast('/', ""); return if (parent.isBlank()) { if (raw.startsWith("/")) "/" else current } else parent }
   private fun normalize(raw: String): String {
    val parts = if (raw.startsWith("/")) mutableListOf() else current.split('/').filter { it.isNotBlank() }.toMutableList()
-   raw.split('/').forEach { part -> when (part) { "", "." -> Unit; ".." -> if (parts.isNotEmpty()) parts.removeAt(parts.lastIndex); else -> parts.add(part) } }
+   raw.split('/').forEach { part ->
+    when (part) {
+     "", "." -> Unit
+     ".." -> { if (parts.isNotEmpty()) parts.removeAt(parts.lastIndex) }
+     else -> parts.add(part)
+    }
+   }
    return parts.joinToString("/")
   }
   private fun resolve(raw: String): DocumentFile? {
