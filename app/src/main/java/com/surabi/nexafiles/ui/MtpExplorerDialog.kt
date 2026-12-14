@@ -180,7 +180,7 @@ fun MtpExplorerDialog(onDismiss: () -> Unit) {
       items(rows, key = { it.handle }) { row ->
        ListItem(
         headlineContent = { Text(row.name, maxLines = 1) },
-        supportingContent = { Text(if (row.folder) "Folder" else humanSize(row.size)) },
+        supportingContent = { Text(if (row.folder) "Folder" else mtpHumanSize(row.size)) },
         leadingContent = { Icon(if (row.folder) Icons.Default.Folder else Icons.Default.InsertDriveFile, null) },
         trailingContent = {
          Row {
@@ -228,4 +228,11 @@ fun MtpExplorerDialog(onDismiss: () -> Unit) {
   }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
   dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } })
  }
+}
+
+private fun mtpHumanSize(bytes: Long): String {
+ if (bytes < 1024) return bytes.toString() + " B"
+ if (bytes < 1024L * 1024) return String.format("%.1f KB", bytes / 1024.0)
+ if (bytes < 1024L * 1024 * 1024) return String.format("%.1f MB", bytes / (1024.0 * 1024))
+ return String.format("%.2f GB", bytes / (1024.0 * 1024 * 1024))
 }
