@@ -64,6 +64,7 @@ fun FileBrowserScreen() {
  var showFtpServer by remember { mutableStateOf(false) }
  var showAdb by remember { mutableStateOf(false) }
  var showHistory by remember { mutableStateOf(false) }
+ var showDeepSearch by remember { mutableStateOf(false) }
  var previewTarget by remember { mutableStateOf<DocumentFile?>(null) }
  val scope = rememberCoroutineScope()
 
@@ -150,10 +151,15 @@ fun FileBrowserScreen() {
  ) { padding ->
   Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
    Spacer(Modifier.height(8.dp))
-   OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(),
-    placeholder = { Text("Search in this folder") }, leadingIcon = { Icon(Icons.Default.Search, null) },
-    trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "Clear search") } },
-    singleLine = true, shape = RoundedCornerShape(18.dp))
+   Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    OutlinedTextField(query, { query = it }, modifier = Modifier.weight(1f),
+     placeholder = { Text("Search in this folder") }, leadingIcon = { Icon(Icons.Default.Search, null) },
+     trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "Clear search") } },
+     singleLine = true, shape = RoundedCornerShape(18.dp))
+    IconButton(onClick = { showDeepSearch = true }) {
+     Icon(Icons.Default.ManageSearch, contentDescription = "Search all accessible storage")
+    }
+   }
    Spacer(Modifier.height(8.dp))
    StorageCapacityCard()
    Spacer(Modifier.height(8.dp))
