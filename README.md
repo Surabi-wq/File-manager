@@ -31,7 +31,7 @@ The workflow uses JDK 17 and Gradle 8.9:
 gradle --no-daemon :app:assembleDebug
 ```
 
-The CI artifact is an unsigned debug-build APK renamed for distribution. It is not a signed production release. A production release requires a securely supplied signing key.
+The CI artifact is a debug-signed APK renamed for distribution. It is not signed with a production release key. A production release requires a securely supplied signing key.
 
 ## Access model and safety
 
