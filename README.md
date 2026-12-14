@@ -3,7 +3,7 @@
 Nexa Files is a native Android file manager built with Kotlin and Jetpack Compose. Its design follows familiar Android file-management patterns while keeping advanced access behind explicit user actions.
 
 - Application ID: `com.surabi.nexafiles`
-- Version: `1.2.0`
+- Version: `1.2.1`
 - Minimum Android: 8.0 (API 26)
 - Target SDK: 35
 - UI: Kotlin + Jetpack Compose + Material 3
@@ -23,7 +23,7 @@ Nexa Files is a native Android file manager built with Kotlin and Jetpack Compos
 ### Archive
 - Create ZIP archives from one or more selected files/folders entirely inside Nexa Files.
 - Extract ZIP archives into the current selected directory entirely inside Nexa Files.
-- ZIP extraction rejects absolute paths and parent-directory traversal entries and uses collision-safe names.
+- ZIP extraction rejects absolute paths, traversal, malformed path segments and file/folder collisions; it uses collision-safe names and removes files/folders created by a failed extraction.\n- ZIP extraction is bounded to 20,000 entries, 512 MiB per file and 2 GiB total uncompressed data to reduce ZIP-bomb and resource-exhaustion risk.
 - 7z, RAR, TAR and split-volume archive support are not implemented yet; this build must not be described as a full ZArchiver replacement.
 - Extraction rejects absolute paths and parent-directory traversal entries and uses collision-safe names.
 
