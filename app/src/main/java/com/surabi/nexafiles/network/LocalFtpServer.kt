@@ -1,5 +1,6 @@
 package com.surabi.nexafiles.network
 
+import android.content.Context
 import androidx.documentfile.provider.DocumentFile
 import java.net.ServerSocket
 import java.net.Socket
@@ -21,7 +22,7 @@ object LocalFtpServer {
  fun isRunning() = running.get()
  fun endpoint() = address + ":" + activePort
 
- @Synchronized fun start(root: DocumentFile, port: Int, username: String, password: String) {
+ @Synchronized fun start(context: Context, root: DocumentFile, port: Int, username: String, password: String) {
   require(root.isDirectory && root.canRead() && root.canWrite()) { "Select a readable and writable folder." }
   require(username.isNotBlank() && password.length >= 10) { "FTP username is required and password must contain at least 10 characters." }
   require(port in 1024..65535) { "Use an unprivileged port from 1024 to 65535." }
@@ -32,7 +33,7 @@ object LocalFtpServer {
    while (running.get()) {
     try {
      val client = server.accept()
-     workers.execute { ClientSession(root, client, username, password).run() }
+     workers.execute { ClientSession(context, root, client, username, password).run() }
     } catch (_: Exception) { if (running.get()) running.set(false) }
    }
   }.apply { name = "Nexa-FTP-Acceptor"; isDaemon = true; start() }
@@ -44,7 +45,7 @@ object LocalFtpServer {
   listener = null; acceptThread = null; activePort = 0; address = ""
  }
 
- private class ClientSession(private val root: DocumentFile, private val socket: Socket, private val user: String, private val pass: String) : Runnable {
+ private class ClientSession(private val context: Context, private val root: DocumentFile, private val socket: Socket, private val user: String, private val pass: String) : Runnable {
   private var authenticated = false
   private var current = ""
   private var pendingRename: DocumentFile? = null
@@ -65,7 +66,7 @@ object LocalFtpServer {
        reply(530, "Please log in"); continue
       }
       when (command) {
-       "USER" -> reply(331, "Password required")
+       "USER" -> { lastUser = argument; reply(331, "Password required") }
        "PASS" -> { authenticated = argument == pass && lastUser == user; reply(if (authenticated) 230 else 530, if (authenticated) "Login successful" else "Authentication failed") }
        "SYST" -> reply(215, "UNIX Type: L8")
        "FEAT" -> { writer.write("211-Features\r\n SIZE\r\n UTF8\r\n211 End\r\n"); writer.flush() }
@@ -102,7 +103,7 @@ object LocalFtpServer {
         val file = resolve(argument)
         if (file == null || file.isDirectory) reply(550, "File unavailable")
         else transfer(reply, client) { data ->
-         root.contextOpen(file).use { input -> input.copyTo(data.getOutputStream()) }
+         context.contentResolver.openInputStream(file.uri).use { input -> (input ?: error("Cannot read source file")).copyTo(data.getOutputStream()) }
         }
        }
        "STOR" -> {
@@ -113,9 +114,9 @@ object LocalFtpServer {
          if (parent == null || !parent.isDirectory || !parent.canWrite()) reply(550, "Destination unavailable")
          else transfer(reply, client) { data ->
           val existing = parent.findFile(name)
+          require(existing == null || !existing.isDirectory) { "A folder already has this name." }
           val out = existing ?: parent.createFile("application/octet-stream", name) ?: error("Cannot create destination")
-          val stream = parent.contextOpenOutput(out)
-          stream.use { data.getInputStream().copyTo(it) }
+          context.contentResolver.openOutputStream(out.uri, "wt").use { stream -> (stream ?: error("Cannot write destination")).also { data.getInputStream().copyTo(it) } }
          }
         }
        }
@@ -170,8 +171,4 @@ object LocalFtpServer {
   }
  }
 
- private fun DocumentFile.contextOpen(file: DocumentFile) =
-  throw UnsupportedOperationException("Use the active content resolver stream for this document.")
- private fun DocumentFile.contextOpenOutput(file: DocumentFile) =
-  throw UnsupportedOperationException("Use the active content resolver stream for this document.")
 }
