@@ -91,6 +91,7 @@ object ArchiveEngine {
         }
 
         var count = 0
+        var extractedFiles = 0
         var totalBytes = 0L
         val created = mutableListOf<DocumentFile>()
 
@@ -155,6 +156,7 @@ object ArchiveEngine {
                                     target.write(buffer, 0, read)
                                 }
                             }
+                            extractedFiles++
                         }
                         zip.closeEntry()
                     }
@@ -164,7 +166,7 @@ object ArchiveEngine {
             created.asReversed().forEach { runCatching { it.delete() } }
             throw e
         }
-        return created.count { !it.isDirectory }
+        return extractedFiles
     }
 
     private fun validateEntryPath(entryName: String): String {
