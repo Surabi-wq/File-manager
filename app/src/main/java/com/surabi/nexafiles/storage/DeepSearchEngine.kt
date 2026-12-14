@@ -1,6 +1,5 @@
 package com.surabi.nexafiles.storage
 
-import android.content.Context
 import android.os.Build
 import android.os.Environment
 import androidx.documentfile.provider.DocumentFile
@@ -82,6 +81,10 @@ object DeepSearchEngine {
             if (scanned % 25 == 0) onProgress(scanned)
             children.forEach { child ->
                 currentCoroutineContext().ensureActive()
+                if (results.size >= MAX_RESULTS) {
+                    truncated = true
+                    return@forEach
+                }
                 val name = child.name ?: return@forEach
                 if (!includeHidden && name.startsWith(".")) return@forEach
                 if (name.contains(needle, ignoreCase = true)) {
