@@ -10,6 +10,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 object LocalFtpServer {
@@ -17,6 +18,7 @@ object LocalFtpServer {
  private var listener: ServerSocket? = null
  private var acceptThread: Thread? = null
  private val workers = Executors.newCachedThreadPool()
+ private val clients = ConcurrentHashMap.newKeySet<Socket>()
  @Volatile private var address: String = ""
  @Volatile private var activePort: Int = 0
 
@@ -38,7 +40,8 @@ object LocalFtpServer {
    while (running.get()) {
     try {
      val client = server.accept()
-     workers.execute { ClientSession(context, root, client, username, password).run() }
+     clients.add(client)
+     workers.execute { try { ClientSession(context, root, client, username, password).run() } finally { clients.remove(client) } }
     } catch (_: Exception) { if (running.get()) running.set(false) }
    }
   }.apply { name = "Nexa-FTP-Acceptor"; isDaemon = true; start() }
@@ -47,6 +50,7 @@ object LocalFtpServer {
  @Synchronized fun stop() {
   running.set(false)
   runCatching { listener?.close() }
+  clients.forEach { runCatching { it.close() } }; clients.clear()
   listener = null; acceptThread = null; activePort = 0; address = ""
  }
 
