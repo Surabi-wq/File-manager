@@ -16,9 +16,15 @@ object RootAccess {
   val output = BufferedReader(InputStreamReader(process.inputStream)).use { it.readText() }; val code = process.waitFor()
   if (code != 0) error(output.ifBlank { "Root command failed ($code)." }); return output
  }
- fun mkdir(path: String) = execute("mkdir -- ${quote(path)}")
- fun rename(from: String, to: String) = execute("mv -- ${quote(from)} ${quote(to)}")
- fun delete(path: String) { require(path !in listOf("/", "/system", "/data", "/vendor", "/apex")) { "Protected system root cannot be deleted." }; execute("rm -rf -- ${quote(path)}") }
- fun copy(from: String, to: String) = execute("cp -a -- ${quote(from)} ${quote(to)}")
+ fun mkdir(path: String) { ensureMutable(path); execute("mkdir -- ${quote(path)}") }
+ fun rename(from: String, to: String) { ensureMutable(from); ensureMutable(to); execute("mv -- ${quote(from)} ${quote(to)}") }
+ fun delete(path: String) { ensureMutable(path); require(path != "/") { "Filesystem root cannot be deleted." }; execute("rm -rf -- ${quote(path)}") }
+ fun copy(from: String, to: String) { ensureMutable(to); execute("cp -a -- ${quote(from)} ${quote(to)}") }
+ fun move(from: String, to: String) { ensureMutable(from); ensureMutable(to); execute("mv -- ${quote(from)} ${quote(to)}") }
+ private fun ensureMutable(path: String) {
+  val normalized = path.trimEnd('/').ifBlank { "/" }
+  val protected = listOf("/system", "/data", "/vendor", "/apex", "/proc", "/sys")
+  require(protected.none { normalized == it || normalized.startsWith(it + "/") }) { "Changes to protected system paths are blocked." }
+ }
  private fun quote(value: String): String = "'" + value.replace("'", "'\\\\''") + "'"
 }
