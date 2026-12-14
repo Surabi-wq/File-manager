@@ -3,7 +3,6 @@ package com.surabi.nexafiles.ui
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -77,7 +76,7 @@ fun DeepSearchDialog(
                     Column(Modifier.weight(1f)) {
                         Text("Entire shared storage")
                         Text(
-                            if (DeepSearchEngine.hasSharedStorageAccess()) "Search shared internal storage and accessible removable volumes."
+                            if (DeepSearchEngine.hasSharedStorageAccess()) "Search the primary shared internal storage."
                             else "Requires Android's special All files access permission.",
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -170,21 +169,10 @@ private fun DeepSearchResultRow(item: DeepSearchResult) {
                         }
                     )
                 }
-            } else if (!item.directory) {
-                runCatching {
-                    val file = java.io.File(item.path)
-                    val uri = androidx.core.content.FileProvider.getUriForFile(
-                        context,
-                        context.packageName + ".fileprovider",
-                        file
-                    )
-                    context.startActivity(
-                        Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(uri, "*/*")
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                    )
-                }
+            } else {
+                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("File path", item.path))
+                android.widget.Toast.makeText(context, "Path copied", android.widget.Toast.LENGTH_SHORT).show()
             }
         }.padding(vertical = 6.dp)
     ) {
