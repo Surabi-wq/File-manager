@@ -51,7 +51,7 @@ object AdbTcpClient {
        send(output, AUTH, SIGNATURE, 0, signer.sign())
        signatureSent = true
       } else {
-       send(output, AUTH, RSAPUBLICKEY, 0, adbPublicKey(pair) + " NexaFiles@Android\\u0000".toByteArray())
+       send(output, AUTH, RSAPUBLICKEY, 0, adbPublicKey(pair) + " NexaFiles@Android\u0000".toByteArray())
       }
      } else error("Unsupported ADB authentication challenge.")
      else -> error("Unexpected ADB handshake packet.")
