@@ -23,8 +23,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
-import java.text.DateFormat
-import java.util.Date
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,6 +43,44 @@ fun FileBrowserScreen() {
     var renameValue by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<DocumentFile?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var transferRequest by remember { mutableStateOf<Pair<DocumentFile, Boolean>?>(null) }
+    var transferring by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    val transferPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        val request = transferRequest
+        transferRequest = null
+        if (uri != null && request != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+                val destination = DocumentFile.fromTreeUri(context, uri)
+                if (destination == null || !destination.canWrite()) {
+                    message = "The selected destination is not writable."
+                } else {
+                    transferring = true
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val copied = copyDocument(context, request.first, destination)
+                                if (request.second && !request.first.delete()) {
+                                    "Copied successfully, but the original could not be deleted."
+                                } else {
+                                    if (request.second) "Move completed." else "Copy completed."
+                                }
+                            }.getOrElse { "Transfer failed: ${it.localizedMessage ?: "unknown error"}" }
+                        }
+                        transferring = false
+                        refresh++
+                        message = result
+                    }
+                }
+            } catch (e: Exception) {
+                message = "Could not access destination: ${e.localizedMessage}"
+            }
+        }
+    }
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -176,7 +216,9 @@ fun FileBrowserScreen() {
                                         message = "No app can open this file."
                                     }
                                 }
-                            }, onRename = {
+                            }, onCopy = { transferRequest = file to false; transferPicker.launch(null) },
+                                onMove = { transferRequest = file to true; transferPicker.launch(null) },
+                                onRename = {
                                 renameTarget = file
                                 renameValue = file.name.orEmpty()
                             }, onDelete = { deleteTarget = file })
@@ -248,7 +290,7 @@ private fun WelcomePanel(onChoose: () -> Unit) {
 }
 
 @Composable
-private fun FileRow(file: DocumentFile, onOpen: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+private fun FileRow(file: DocumentFile, onOpen: () -> Unit, onCopy: () -> Unit, onMove: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val isFolder = file.isDirectory
     val icon = when {
@@ -275,12 +317,43 @@ private fun FileRow(file: DocumentFile, onOpen: () -> Unit, onRename: () -> Unit
                 IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More options") }
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     DropdownMenuItem(text = { Text("Open") }, onClick = { expanded = false; onOpen() }, leadingIcon = { Icon(Icons.Default.OpenInNew, null) })
+                    DropdownMenuItem(text = { Text("Copy to…") }, onClick = { expanded = false; onCopy() }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) })
+                    DropdownMenuItem(text = { Text("Move to…") }, onClick = { expanded = false; onMove() }, leadingIcon = { Icon(Icons.Default.DriveFileMove, null) })
                     DropdownMenuItem(text = { Text("Rename") }, onClick = { expanded = false; onRename() }, leadingIcon = { Icon(Icons.Default.Edit, null) })
                     DropdownMenuItem(text = { Text("Delete") }, onClick = { expanded = false; onDelete() }, leadingIcon = { Icon(Icons.Default.Delete, null) })
                 }
             }
         }
     }
+}
+
+private fun copyDocument(context: android.content.Context, source: DocumentFile, destination: DocumentFile): DocumentFile {
+    val name = uniqueName(destination, source.name ?: "Untitled")
+    if (source.isDirectory) {
+        val target = destination.createDirectory(name) ?: throw IOException("Could not create destination folder: $name")
+        source.listFiles().forEach { child -> copyDocument(context, child, target) }
+        return target
+    }
+    val target = destination.createFile(source.type ?: "application/octet-stream", name)
+        ?: throw IOException("Could not create destination file: $name")
+    context.contentResolver.openInputStream(source.uri).use { input ->
+        if (input == null) throw IOException("Cannot read source file.")
+        context.contentResolver.openOutputStream(target.uri, "w").use { output ->
+            if (output == null) throw IOException("Cannot write destination file.")
+            input.copyTo(output)
+        }
+    }
+    return target
+}
+
+private fun uniqueName(destination: DocumentFile, original: String): String {
+    if (destination.findFile(original) == null) return original
+    val dot = original.lastIndexOf('.').takeIf { it > 0 } ?: original.length
+    val base = original.substring(0, dot)
+    val extension = original.substring(dot)
+    var index = 1
+    while (destination.findFile("$base ($index)$extension") != null) index++
+    return "$base ($index)$extension"
 }
 
 private fun formatSize(bytes: Long): String {
