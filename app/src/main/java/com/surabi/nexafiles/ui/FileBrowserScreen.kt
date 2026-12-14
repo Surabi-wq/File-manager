@@ -58,6 +58,7 @@ fun FileBrowserScreen() {
  var showRoot by remember { mutableStateOf(false) }
  var showUsb by remember { mutableStateOf(false) }
  var showNetwork by remember { mutableStateOf(false) }
+ var showFtpServer by remember { mutableStateOf(false) }
  var showAdb by remember { mutableStateOf(false) }
  val scope = rememberCoroutineScope()
 
@@ -122,6 +123,7 @@ fun FileBrowserScreen() {
      IconButton(onClick = { showUsb = true }) { Icon(Icons.Default.Usb, contentDescription = "USB and OTG") }
      IconButton(onClick = { showAdb = true }) { Icon(Icons.Default.Terminal, contentDescription = "ADB") }
      IconButton(onClick = { showNetwork = true }) { Icon(Icons.Default.Lan, contentDescription = "Network storage") }
+     IconButton(onClick = { showFtpServer = true }) { Icon(Icons.Default.CloudUpload, contentDescription = "FTP server") }
      IconButton(onClick = { folderPicker.launch(null) }) { Icon(Icons.Default.FolderOpen, contentDescription = "Choose storage") }
      IconButton(onClick = { refresh++ }, enabled = current != null) { Icon(Icons.Default.Refresh, contentDescription = "Refresh") }
     },
@@ -300,6 +302,7 @@ fun FileBrowserScreen() {
  if (showRoot) RootBrowserDialog { showRoot = false }
  if (showUsb) UsbDevicesDialog(onDismiss = { showUsb = false }, onBrowse = { showUsb = false; folderPicker.launch(null) })
  if (showNetwork) NetworkBrowserDialog { showNetwork = false }
+ if (showFtpServer) FtpServerDialog { showFtpServer = false }
  if (showAdb) AdbDialog { showAdb = false }
  message?.let { msg -> AlertDialog(onDismissRequest = { message = null }, title = { Text("Nexa Files") }, text = { Text(msg) }, confirmButton = { TextButton(onClick = { message = null }) { Text("OK") } }) }
 }
