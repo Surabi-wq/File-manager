@@ -126,7 +126,7 @@ fun RootBrowserDialog(onDismiss: () -> Unit) {
    confirmButton = { TextButton(onClick = {
     val name = renameValue.trim()
     if (name.isNotBlank() && !name.contains('/')) scope.launch {
-     val target = item.path.substringBeforeLast('/', "").ifBlank { "/" } + "/" + name
+     val target = item.path.substringBeforeLast('/').let { if (it.isBlank()) "/" else it } + if (item.path.substringBeforeLast('/').isBlank()) name else "/" + name
      val result = withContext(Dispatchers.IO) { runCatching { RootAccess.rename(item.path, target) } }
      status = result.fold({ "Renamed." }, { it.localizedMessage ?: "Rename failed." }); refresh++
     }
