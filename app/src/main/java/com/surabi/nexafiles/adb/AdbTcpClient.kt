@@ -1,6 +1,7 @@
 package com.surabi.nexafiles.adb
 
 import android.content.Context
+import androidx.documentfile.provider.DocumentFile
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -85,6 +86,46 @@ object AdbTcpClient {
   }
  }
 
+
+ fun push(context: Context, host: String, port: Int, source: DocumentFile, remotePath: String) {
+  require(remotePath.startsWith("/") && remotePath.isNotBlank()) { "Use an absolute remote device path." }
+  val name = source.name ?: "upload.bin"
+  val input = context.contentResolver.openInputStream(source.uri) ?: error("Cannot read selected local file.")
+  val target = quote(remotePath)
+  val parent = quote(remotePath.substringBeforeLast('/').ifBlank { "/" })
+  val initialized = shell(context, host, port, "mkdir -p " + parent + " && : > " + target + " && echo NEXA_READY")
+  check(initialized.contains("NEXA_READY")) { "ADB could not prepare the destination: " + initialized }
+  input.use { stream ->
+   val buffer = ByteArray(24 * 1024)
+   while (true) {
+    val count = stream.read(buffer)
+    if (count < 0) break
+    if (count == 0) continue
+    val encoded = Base64.getEncoder().encodeToString(buffer.copyOf(count))
+    val response = shell(context, host, port, "printf '%s' '" + encoded + "' | base64 -d >> " + target + " && echo NEXA_CHUNK_OK")
+    check(response.contains("NEXA_CHUNK_OK")) { "ADB transfer stopped while writing " + name + ": " + response }
+   }
+  }
+ }
+
+ fun pull(context: Context, host: String, port: Int, remotePath: String, destination: DocumentFile) {
+  require(remotePath.startsWith("/") && remotePath.isNotBlank()) { "Use an absolute remote device path." }
+  val target = quote(remotePath)
+  val sizeText = shell(context, host, port, "wc -c < " + target).trim()
+  val size = sizeText.toLongOrNull() ?: error("ADB could not read remote file size: " + sizeText)
+  val output = context.contentResolver.openOutputStream(destination.uri, "wt") ?: error("Cannot open local destination.")
+  output.use { stream ->
+   val chunkSize = 24 * 1024
+   val chunks = ((size + chunkSize - 1) / chunkSize).toInt()
+   for (index in 0 until chunks) {
+    val encoded = shell(context, host, port, "dd if=" + target + " bs=" + chunkSize + " skip=" + index + " count=1 2>/dev/null | base64")
+    val data = runCatching { Base64.getMimeDecoder().decode(encoded) }.getOrElse { error("Invalid base64 data received from ADB.") }
+    stream.write(data)
+   }
+  }
+ }
+
+ private fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
  private data class Packet(val command: Int, val arg0: Int, val arg1: Int, val data: ByteArray)
  private fun send(out: DataOutputStream, command: Int, arg0: Int, arg1: Int, data: ByteArray) {
   val header = ByteBuffer.allocate(24).order(ByteOrder.LITTLE_ENDIAN)
