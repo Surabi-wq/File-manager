@@ -23,6 +23,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
+import java.text.DateFormat
+import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -42,6 +44,7 @@ fun FileBrowserScreen() {
     var renameTarget by remember { mutableStateOf<DocumentFile?>(null) }
     var renameValue by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<DocumentFile?>(null) }
+    var propertyTarget by remember { mutableStateOf<DocumentFile?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var transferRequest by remember { mutableStateOf<Pair<DocumentFile, Boolean>?>(null) }
     var transferring by remember { mutableStateOf(false) }
@@ -218,6 +221,7 @@ fun FileBrowserScreen() {
                                 }
                             }, onCopy = { transferRequest = file to false; transferPicker.launch(null) },
                                 onMove = { transferRequest = file to true; transferPicker.launch(null) },
+                                onProperties = { propertyTarget = file },
                                 onRename = {
                                 renameTarget = file
                                 renameValue = file.name.orEmpty()
@@ -255,6 +259,24 @@ fun FileBrowserScreen() {
             dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("Cancel") } })
     }
 
+    propertyTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { propertyTarget = null },
+            title = { Text("Properties") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(target.name ?: "Unnamed", fontWeight = FontWeight.SemiBold)
+                    Text(if (target.isDirectory) "Folder" else target.type ?: "Unknown file type")
+                    Text("Size: ${if (target.isDirectory) "—" else formatSize(target.length())}")
+                    Text("Modified: ${if (target.lastModified() > 0) DateFormat.getDateTimeInstance().format(Date(target.lastModified())) else "Unknown"}")
+                    Text("Readable: ${target.canRead()}   Writable: ${target.canWrite()}")
+                    Text("URI: ${target.uri}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = { TextButton(onClick = { propertyTarget = null }) { Text("Close") } }
+        )
+    }
+
     deleteTarget?.let { target ->
         AlertDialog(onDismissRequest = { deleteTarget = null }, title = { Text("Delete item?") },
             text = { Text("'${target.name}' will be deleted. This action cannot be undone.") },
@@ -290,7 +312,7 @@ private fun WelcomePanel(onChoose: () -> Unit) {
 }
 
 @Composable
-private fun FileRow(file: DocumentFile, onOpen: () -> Unit, onCopy: () -> Unit, onMove: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+private fun FileRow(file: DocumentFile, onOpen: () -> Unit, onCopy: () -> Unit, onMove: () -> Unit, onProperties: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val isFolder = file.isDirectory
     val icon = when {
@@ -319,6 +341,7 @@ private fun FileRow(file: DocumentFile, onOpen: () -> Unit, onCopy: () -> Unit, 
                     DropdownMenuItem(text = { Text("Open") }, onClick = { expanded = false; onOpen() }, leadingIcon = { Icon(Icons.Default.OpenInNew, null) })
                     DropdownMenuItem(text = { Text("Copy to…") }, onClick = { expanded = false; onCopy() }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) })
                     DropdownMenuItem(text = { Text("Move to…") }, onClick = { expanded = false; onMove() }, leadingIcon = { Icon(Icons.Default.DriveFileMove, null) })
+                    DropdownMenuItem(text = { Text("Properties") }, onClick = { expanded = false; onProperties() }, leadingIcon = { Icon(Icons.Default.Info, null) })
                     DropdownMenuItem(text = { Text("Rename") }, onClick = { expanded = false; onRename() }, leadingIcon = { Icon(Icons.Default.Edit, null) })
                     DropdownMenuItem(text = { Text("Delete") }, onClick = { expanded = false; onDelete() }, leadingIcon = { Icon(Icons.Default.Delete, null) })
                 }
