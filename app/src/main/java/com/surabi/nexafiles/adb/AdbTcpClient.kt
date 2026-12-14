@@ -38,32 +38,23 @@ object AdbTcpClient {
    val output = DataOutputStream(socket.getOutputStream())
    send(output, CNXN, 0x01000000, MAX_DATA, "host::features=shell_v2,cmd,stat_v2,ls_v2;".toByteArray() + byteArrayOf(0))
    var connected = false
+   var signatureSent = false
    var attempts = 0
-   while (!connected && attempts++ < 4) {
+   while (!connected && attempts++ < 6) {
     val packet = read(input)
     when (packet.command) {
      CNXN -> connected = true
-     AUTH -> {
-      if (packet.arg0 == TOKEN) {
+     AUTH -> if (packet.arg0 == TOKEN) {
+      if (!signatureSent) {
        val signer = Signature.getInstance("SHA1withRSA")
        signer.initSign(pair.private); signer.update(packet.data)
        send(output, AUTH, SIGNATURE, 0, signer.sign())
-      } else error("Unsupported ADB authentication challenge.")
-     }
+       signatureSent = true
+      } else {
+       send(output, AUTH, RSAPUBLICKEY, 0, adbPublicKey(pair) + " NexaFiles@Android\\u0000".toByteArray())
+      }
+     } else error("Unsupported ADB authentication challenge.")
      else -> error("Unexpected ADB handshake packet.")
-    }
-   }
-   if (!connected) {
-    send(output, AUTH, RSAPUBLICKEY, 0, adbPublicKey(pair) + " NexaFiles@Android\u0000".toByteArray())
-    attempts = 0
-    while (!connected && attempts++ < 4) {
-     val packet = read(input)
-     if (packet.command == CNXN) connected = true
-     else if (packet.command == AUTH && packet.arg0 == TOKEN) {
-      val signer = Signature.getInstance("SHA1withRSA")
-      signer.initSign(pair.private); signer.update(packet.data)
-      send(output, AUTH, SIGNATURE, 0, signer.sign())
-     }
     }
    }
    check(connected) { "ADB authorization was not completed. Accept the RSA authorization prompt on the Android device." }
