@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.documentfile.provider.DocumentFile
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.NetworkInterface
 import java.nio.charset.Charset
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -21,6 +22,10 @@ object LocalFtpServer {
 
  fun isRunning() = running.get()
  fun endpoint() = address + ":" + activePort
+ private fun localIpv4(): String = runCatching {
+  NetworkInterface.getNetworkInterfaces().toList().flatMap { it.inetAddresses.toList() }
+   .firstOrNull { it is java.net.Inet4Address && !it.isLoopbackAddress && it.isSiteLocalAddress }?.hostAddress ?: "Device IP"
+ }.getOrDefault("Device IP")
 
  @Synchronized fun start(context: Context, root: DocumentFile, port: Int, username: String, password: String) {
   require(root.isDirectory && root.canRead() && root.canWrite()) { "Select a readable and writable folder." }
@@ -37,7 +42,7 @@ object LocalFtpServer {
     } catch (_: Exception) { if (running.get()) running.set(false) }
    }
   }.apply { name = "Nexa-FTP-Acceptor"; isDaemon = true; start() }
-  address = "Device LAN address"
+  address = localIpv4()
  }
  @Synchronized fun stop() {
   running.set(false)
