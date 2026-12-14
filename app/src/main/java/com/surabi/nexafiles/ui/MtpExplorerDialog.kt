@@ -205,12 +205,18 @@ fun MtpExplorerDialog(onDismiss: () -> Unit) {
    val device = mtp
    if (device != null && folderName.isNotBlank()) scope.launch {
     busy = true
-    val result = withContext(Dispatchers.IO) { runCatching {
-     val info = MtpObjectInfo.Builder().setStorageId(storageId).setParent(stack.last().first)
-      .setName(folderName.trim()).setFormat(MtpConstants.FORMAT_ASSOCIATION)
-      .setAssociationType(MtpConstants.ASSOCIATION_TYPE_GENERIC_FOLDER).setCompressedSize(0).build()
-     device.sendObjectInfo(info) ?: error("MTP device refused folder creation.")
-    } }
+    val result: Result<List<MtpRow>> = withContext(Dispatchers.IO) {
+     runCatching<List<MtpRow>> {
+      val handles: IntArray = device.getObjectHandles(storageId, 0, parent) ?: intArrayOf()
+      val mapped: List<MtpRow> = handles.mapNotNull { handle: Int ->
+       val info: MtpObjectInfo? = device.getObjectInfo(handle)
+       if (info == null) null else MtpRow(handle, info.name, info.format == MtpConstants.FORMAT_ASSOCIATION, info.compressedSizeLong)
+      }
+      mapped.sortedWith(compareByDescending<MtpRow> { it.folder }.thenBy { it.name.lowercase() })
+     }
+    }
+    result.onSuccess { found: List<MtpRow> -> rows = found; status = "" }
+     .onFailure { failure: Throwable -> status = failure.localizedMessage ?: "MTP listing failed." }
     busy = false; status = result.fold({ "Folder created." }, { it.localizedMessage ?: "Folder creation failed." }); folderName = ""; refresh()
    }
    createFolder = false
