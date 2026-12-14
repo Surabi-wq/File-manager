@@ -5,6 +5,7 @@ import androidx.documentfile.provider.DocumentFile
 import com.jcraft.jsch.ChannelSftp
 import com.jcraft.jsch.JSch
 import okhttp3.Credentials
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -99,14 +100,14 @@ object NetworkStorage {
   try { channel.connect(15000); return block(channel) } finally { channel.disconnect(); session.disconnect() }
  }
  private fun webDav(c: RemoteConnection, path: String, method: String, body: ByteArray? = null, vararg headers: Pair<String, String>): okhttp3.Response {
-  val base = c.host.trimEnd('/') + "/" + c.basePath.trim('/')
-  val full = base + "/" + path.trimStart('/')
-  require(full.startsWith("https://") || full.startsWith("http://")) { "WebDAV URL must use HTTP or HTTPS." }
+  val parsed = c.host.toHttpUrlOrNull() ?: error("Enter a valid WebDAV URL.")
+  require(parsed.isHttps) { "WebDAV connections must use HTTPS to protect credentials and file contents." }
+  val full = parsed.newBuilder().port(c.port).addPathSegments(path.trim('/')).build().toString()
   val builder = Request.Builder().url(full).header("Authorization", Credentials.basic(c.username, c.password))
   headers.forEach { builder.header(it.first, it.second) }
   val requestBody = body?.toRequestBody()
   builder.method(method, when (method) { "GET", "DELETE", "PROPFIND" -> requestBody; else -> requestBody ?: ByteArray(0).toRequestBody() })
   return http.newCall(builder.build()).execute()
  }
- private fun url(c: RemoteConnection, path: String) = c.host.trimEnd('/') + "/" + c.basePath.trim('/') + "/" + path.trimStart('/')
+ private fun url(c: RemoteConnection, path: String): String { val parsed = c.host.toHttpUrlOrNull() ?: error("Invalid WebDAV URL."); return parsed.newBuilder().port(c.port).addPathSegments(path.trim('/')).build().toString() }
 }
