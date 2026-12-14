@@ -18,6 +18,8 @@ The first implementation milestone provides:
 - File-type icons and file-size labels.
 - Opening files through Android's installed document handlers.
 - Create folder, rename and delete, with confirmation before deletion.
+- SAF-to-SAF copy and move for files and folders, with collision-safe destination names.
+- File/folder properties: MIME type, size, modification time, read/write capability and document URI.
 - A custom Nexa Files launcher icon.
 - GitHub Actions build that publishes an artifact named `Nexa-Files` containing `Nexa-Files.apk`.
 
