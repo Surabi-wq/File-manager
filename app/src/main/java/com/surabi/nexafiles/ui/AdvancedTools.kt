@@ -197,6 +197,11 @@ fun NetworkBrowserDialog(onDismiss: () -> Unit) {
  var entries by remember { mutableStateOf<List<RemoteEntry>>(emptyList()) }
  var busy by remember { mutableStateOf(false) }
  var selected by remember { mutableStateOf<RemoteEntry?>(null) }
+ var createRemoteFolder by remember { mutableStateOf(false) }
+ var remoteFolderName by remember { mutableStateOf("") }
+ var renameRemoteTarget by remember { mutableStateOf<RemoteEntry?>(null) }
+ var renameRemoteValue by remember { mutableStateOf("") }
+ var deleteRemoteTarget by remember { mutableStateOf<RemoteEntry?>(null) }
  val scope = rememberCoroutineScope()
  val uploadPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
   val c = connection
@@ -271,6 +276,7 @@ fun NetworkBrowserDialog(onDismiss: () -> Unit) {
       TextButton(onClick = { path = path.substringBeforeLast('/', "").ifBlank { "/" }; refresh() }) { Text("Up") }
       TextButton(onClick = { refresh() }) { Text("Refresh") }
       TextButton(onClick = { uploadPicker.launch(arrayOf("*/*")) }) { Text("Upload") }
+      TextButton(onClick = { createRemoteFolder = true; remoteFolderName = "" }) { Text("New folder") }
      }
      LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 330.dp)) {
       items(entries, key = { it.path }) { item ->
@@ -278,7 +284,20 @@ fun NetworkBrowserDialog(onDismiss: () -> Unit) {
         headlineContent = { Text(item.name, maxLines = 1) },
         supportingContent = { Text(if (item.directory) "Folder" else humanSize(item.size)) },
         leadingContent = { Icon(if (item.directory) Icons.Default.Folder else Icons.Default.InsertDriveFile, null) },
-        trailingContent = { IconButton(onClick = { selected = item; if (!item.directory) savePicker.launch(item.name) }) { Icon(Icons.Default.Download, "Download") } },
+        trailingContent = {
+         Row {
+          if (!item.directory) IconButton(onClick = { selected = item; savePicker.launch(item.name) }) { Icon(Icons.Default.Download, "Download") }
+          var menu by remember { mutableStateOf(false) }
+          Box {
+           IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Remote actions") }
+           DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            if (!item.directory) DropdownMenuItem(text = { Text("Download") }, onClick = { menu = false; selected = item; savePicker.launch(item.name) })
+            DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; renameRemoteTarget = item; renameRemoteValue = item.name })
+            DropdownMenuItem(text = { Text("Delete") }, onClick = { menu = false; deleteRemoteTarget = item })
+           }
+          }
+         }
+        },
         modifier = Modifier.clickable { if (item.directory) { path = item.path; refresh() } else { selected = item; savePicker.launch(item.name) } }
        )
       }
@@ -291,6 +310,45 @@ fun NetworkBrowserDialog(onDismiss: () -> Unit) {
   }
  }
 }
+
+ if (createRemoteFolder) AlertDialog(onDismissRequest = { createRemoteFolder = false }, title = { Text("Create remote folder") },
+  text = { OutlinedTextField(remoteFolderName, { remoteFolderName = it }, label = { Text("Folder name") }, singleLine = true) },
+  confirmButton = { TextButton(onClick = {
+   val c = connection; val name = remoteFolderName.trim()
+   if (c != null && name.isNotBlank() && !name.contains('/')) scope.launch {
+    busy = true
+    val result = withContext(Dispatchers.IO) { runCatching { NetworkStorage.mkdir(c, path.trimEnd('/') + "/" + name) } }
+    busy = false; status = result.fold({ "Remote folder created." }, { it.localizedMessage ?: "Create failed." }); refresh()
+   }
+   createRemoteFolder = false
+  }) { Text("Create") } },
+  dismissButton = { TextButton(onClick = { createRemoteFolder = false }) { Text("Cancel") } })
+ renameRemoteTarget?.let { item -> AlertDialog(onDismissRequest = { renameRemoteTarget = null }, title = { Text("Rename remote item") },
+  text = { OutlinedTextField(renameRemoteValue, { renameRemoteValue = it }, label = { Text("New name") }, singleLine = true) },
+  confirmButton = { TextButton(onClick = {
+   val c = connection; val name = renameRemoteValue.trim()
+   if (c != null && name.isNotBlank() && !name.contains('/')) scope.launch {
+    busy = true
+    val parent = item.path.substringBeforeLast('/').ifBlank { "/" }
+    val target = parent.trimEnd('/') + "/" + name
+    val result = withContext(Dispatchers.IO) { runCatching { NetworkStorage.rename(c, item.path, target) } }
+    busy = false; status = result.fold({ "Remote item renamed." }, { it.localizedMessage ?: "Rename failed." }); refresh()
+   }
+   renameRemoteTarget = null
+  }) { Text("Rename") } },
+  dismissButton = { TextButton(onClick = { renameRemoteTarget = null }) { Text("Cancel") } })
+ deleteRemoteTarget?.let { item -> AlertDialog(onDismissRequest = { deleteRemoteTarget = null }, title = { Text("Delete remote item?") },
+  text = { Text("Delete " + item.name + " from the remote server?") },
+  confirmButton = { TextButton(onClick = {
+   val c = connection
+   if (c != null) scope.launch {
+    busy = true
+    val result = withContext(Dispatchers.IO) { runCatching { NetworkStorage.delete(c, item.path, item.directory) } }
+    busy = false; status = result.fold({ "Remote item deleted." }, { it.localizedMessage ?: "Delete failed." }); refresh()
+   }
+   deleteRemoteTarget = null
+  }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
+  dismissButton = { TextButton(onClick = { deleteRemoteTarget = null }) { Text("Cancel") } })
 
 private fun humanSize(bytes: Long): String {
  if (bytes < 1024) return bytes.toString() + " B"
