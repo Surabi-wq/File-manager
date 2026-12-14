@@ -42,7 +42,7 @@ fun FtpServerDialog(onDismiss: () -> Unit) {
      Text("Server active: " + LocalFtpServer.endpoint(), style = MaterialTheme.typography.bodyMedium)
      Button(onClick = { FtpServerService.stop(context); running = false; message = "FTP server stopped." }, modifier = Modifier.fillMaxWidth()) { Text("Stop server") }
     } else {
-     Button(enabled = root != null && password.length >= 10 && port.toIntOrNull() in 1024..65535, onClick = {
+     Button(enabled = root != null && password.length >= 10 && port.toIntOrNull()?.let { it in 1024..65535 } == true, onClick = {
       runCatching {
        FtpServerService.start(context, root!!.uri, username.trim(), password, port.toInt())
        running = true
