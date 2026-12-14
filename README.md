@@ -3,7 +3,7 @@
 Nexa Files is a native Android file manager built with Kotlin and Jetpack Compose. Its design follows familiar Android file-management patterns while keeping advanced access behind explicit user actions.
 
 - Application ID: `com.surabi.nexafiles`
-- Version: `1.1.0`
+- Version: `1.2.0`
 - Minimum Android: 8.0 (API 26)
 - Target SDK: 35
 - UI: Kotlin + Jetpack Compose + Material 3
@@ -21,8 +21,10 @@ Nexa Files is a native Android file manager built with Kotlin and Jetpack Compos
 - Internal storage capacity indicator and recursive analysis of the selected SAF tree.
 
 ### Archive
-- Create ZIP archives from one or more selected files/folders.
-- Extract one or more ZIP archives into the current selected directory.
+- Create ZIP archives from one or more selected files/folders entirely inside Nexa Files.
+- Extract ZIP archives into the current selected directory entirely inside Nexa Files.
+- ZIP extraction rejects absolute paths and parent-directory traversal entries and uses collision-safe names.
+- 7z, RAR, TAR and split-volume archive support are not implemented yet; this build must not be described as a full ZArchiver replacement.
 - Extraction rejects absolute paths and parent-directory traversal entries and uses collision-safe names.
 
 ### Root explorer
@@ -50,8 +52,9 @@ Nexa Files is a native Android file manager built with Kotlin and Jetpack Compos
 
 ## Access and safety model
 
-- Broad all-files access is not silently requested. Standard browsing uses Android's Storage Access Framework and only the selected tree is exposed.
-- Root operations require an installed and authorized `su` implementation. Protected system locations are read-only in Nexa Files.
+- Android 11+ all-files access is declared and can be explicitly granted by the user from the in-app Storage permissions entry, which opens the system's per-app permission page. The OS still excludes certain app-private and protected locations.
+- When all-files access is not granted, standard browsing uses Android's Storage Access Framework and only the selected tree is exposed.
+- Root explorer runs a real `su -c` identity check and uses the superuser manager's authorization prompt. Root requires a device already rooted with a working `su`; Nexa Files cannot root an unrooted phone. Root operations require approval and are still subject to SELinux and device policy. Nexa Files blocks destructive writes under protected system trees.
 - MTP and USB access require explicit Android USB permission.
 - ADB access requires explicit RSA authorization on the target device.
 - Network servers and clients are user initiated. Local FTP server access is scoped to the chosen SAF directory and protected by login credentials.
