@@ -116,6 +116,13 @@ fun NetworkBrowserDialog(onDismiss: () -> Unit) {
  var password by remember { mutableStateOf("") }
  var basePath by remember { mutableStateOf("/") }
  var knownHosts by remember { mutableStateOf("") }
+ val knownHostsPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+  if (uri != null) runCatching {
+   val target = java.io.File(context.filesDir, "sftp_known_hosts")
+   context.contentResolver.openInputStream(uri).use { input -> FileOutputStream(target).use { output -> (input ?: error("Cannot read known_hosts")).copyTo(output) } }
+   knownHosts = target.absolutePath
+  }.onFailure { status = it.localizedMessage ?: "Could not import known_hosts." }
+ }
  var connection by remember { mutableStateOf<RemoteConnection?>(null) }
  var path by remember { mutableStateOf("/") }
  var entries by remember { mutableStateOf<List<RemoteEntry>>(emptyList()) }
@@ -172,7 +179,11 @@ fun NetworkBrowserDialog(onDismiss: () -> Unit) {
      OutlinedTextField(username, { username = it }, label = { Text("Username") }, singleLine = true)
      OutlinedTextField(password, { password = it }, label = { Text("Password") }, singleLine = true)
      OutlinedTextField(basePath, { basePath = it }, label = { Text("Base path") }, singleLine = true)
-     if (protocol == RemoteProtocol.SFTP) OutlinedTextField(knownHosts, { knownHosts = it }, label = { Text("Known-hosts file path (strict host verification)") }, singleLine = true)
+     if (protocol == RemoteProtocol.SFTP) {
+      Text("SFTP verifies the server against a known_hosts file. Import the host key file before connecting.", style = MaterialTheme.typography.bodySmall)
+      OutlinedTextField(knownHosts, { knownHosts = it }, label = { Text("Imported known_hosts file") }, singleLine = true, readOnly = true)
+      TextButton(onClick = { knownHostsPicker.launch(arrayOf("*/*")) }) { Text("Import known_hosts") }
+     }
      Text("FTP may transmit credentials without encryption. Prefer SFTP or HTTPS WebDAV on untrusted networks.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
      Button(onClick = {
       val p = port.toIntOrNull()
