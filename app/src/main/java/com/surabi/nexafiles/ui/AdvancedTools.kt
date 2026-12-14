@@ -46,11 +46,11 @@ fun AnalyzerDialog(root: DocumentFile, onDismiss: () -> Unit) {
    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
    report?.let { r ->
     Text("Files: " + r.files + "   Folders: " + r.folders)
-    Text("Total size: " + humanSize(r.bytes), fontWeight = FontWeight.Bold)
+    Text("Total size: " + advancedHumanSize(r.bytes), fontWeight = FontWeight.Bold)
     Text("Largest files", style = MaterialTheme.typography.titleSmall)
-    r.largest.forEach { Text(it.first + " · " + humanSize(it.second), style = MaterialTheme.typography.bodySmall) }
+    r.largest.forEach { Text(it.first + " · " + advancedHumanSize(it.second), style = MaterialTheme.typography.bodySmall) }
     Text("By file type", style = MaterialTheme.typography.titleSmall)
-    r.extensions.forEach { Text(it.key + " · " + humanSize(it.value), style = MaterialTheme.typography.bodySmall) }
+    r.extensions.forEach { Text(it.key + " · " + advancedHumanSize(it.value), style = MaterialTheme.typography.bodySmall) }
    }
   } },
   confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } })
@@ -101,7 +101,7 @@ fun RootBrowserDialog(onDismiss: () -> Unit) {
       var menu by remember { mutableStateOf(false) }
       ListItem(
        headlineContent = { Text(item.name, maxLines = 1) },
-       supportingContent = { Text(item.permissions + " · " + if (item.directory) "Folder" else humanSize(item.size)) },
+       supportingContent = { Text(item.permissions + " · " + if (item.directory) "Folder" else advancedHumanSize(item.size)) },
        leadingContent = { Icon(if (item.directory) Icons.Default.Folder else Icons.Default.InsertDriveFile, null) },
        trailingContent = {
         Box {
@@ -282,7 +282,7 @@ fun NetworkBrowserDialog(onDismiss: () -> Unit) {
       items(entries, key = { it.path }) { item ->
        ListItem(
         headlineContent = { Text(item.name, maxLines = 1) },
-        supportingContent = { Text(if (item.directory) "Folder" else humanSize(item.size)) },
+        supportingContent = { Text(if (item.directory) "Folder" else advancedHumanSize(item.size)) },
         leadingContent = { Icon(if (item.directory) Icons.Default.Folder else Icons.Default.InsertDriveFile, null) },
         trailingContent = {
          Row {
@@ -350,7 +350,9 @@ fun NetworkBrowserDialog(onDismiss: () -> Unit) {
  }
 }
 
-private fun humanSize(bytes: Long): String {
+}
+
+private fun advancedHumanSize(bytes: Long): String {
  if (bytes < 1024) return bytes.toString() + " B"
  if (bytes < 1024L * 1024) return String.format("%.1f KB", bytes / 1024.0)
  if (bytes < 1024L * 1024 * 1024) return String.format("%.1f MB", bytes / (1024.0 * 1024))
