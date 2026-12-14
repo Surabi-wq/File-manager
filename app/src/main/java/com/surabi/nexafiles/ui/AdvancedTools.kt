@@ -161,7 +161,7 @@ fun RootBrowserDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
-fun UsbDevicesDialog(onDismiss: () -> Unit, onBrowse: () -> Unit) {
+fun UsbDevicesDialog(onDismiss: () -> Unit, onBrowse: () -> Unit, onMtp: () -> Unit) {
  val context = LocalContext.current
  val devices = remember { UsbAccess.attachedDevices(context) }
  AlertDialog(onDismissRequest = onDismiss, title = { Text("USB / OTG devices") },
@@ -170,7 +170,7 @@ fun UsbDevicesDialog(onDismiss: () -> Unit, onBrowse: () -> Unit) {
    else devices.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
    Text("MTP phones and cameras are exposed by Android through the system document picker when supported by the device. OTG storage may appear as a selectable document tree.")
   } },
-  confirmButton = { TextButton(onClick = onBrowse) { Text("Browse device storage") } },
+  confirmButton = { Row { TextButton(onClick = onBrowse) { Text("System picker") }; TextButton(onClick = onMtp) { Text("Direct MTP") } } },
   dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } })
 }
 
