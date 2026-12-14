@@ -91,7 +91,7 @@ fun FilePreviewDialog(file: DocumentFile, onDismiss: () -> Unit) {
  val type = file.type.orEmpty()
  val isText = type.startsWith("text/") || file.name.orEmpty().substringAfterLast('.', "").lowercase() in setOf("json", "xml", "md", "log", "kt", "java", "csv", "ini", "yaml", "yml")
  var text by remember(file.uri) { mutableStateOf<String?>(null) }
- var error by remember(file.uri) { mutableStateOf<String?>(null) }
+ var previewError by remember(file.uri) { mutableStateOf<String?>(null) }
  LaunchedEffect(file.uri) {
   if (isText) {
    val result = withContext(Dispatchers.IO) { runCatching {
@@ -108,7 +108,7 @@ fun FilePreviewDialog(file: DocumentFile, onDismiss: () -> Unit) {
      String(output.toByteArray(), Charsets.UTF_8) + if (remaining == 0) "\n\n[Preview truncated at 512 KB]" else ""
     }
    } }
-   result.onSuccess { text = it }.onFailure { error = it.localizedMessage ?: "Preview unavailable." }
+   result.onSuccess { text = it }.onFailure { previewError = it.localizedMessage ?: "Preview unavailable." }
   }
  }
  AlertDialog(onDismissRequest = onDismiss, title = { Text(file.name ?: "Preview", maxLines = 1) },
@@ -117,7 +117,7 @@ fun FilePreviewDialog(file: DocumentFile, onDismiss: () -> Unit) {
     type.startsWith("image/") || type.startsWith("video/") -> FileThumbnail(file, Modifier.fillMaxWidth().height(260.dp))
     isText -> when {
      text != null -> Text(text!!, Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall)
-     error != null -> Text(error!!, color = MaterialTheme.colorScheme.error)
+     previewError != null -> Text(previewError!!, color = MaterialTheme.colorScheme.error)
      else -> CircularProgressIndicator()
     }
     else -> Text("This format is not rendered inside Nexa Files. Use Open to launch a compatible Android app.")
