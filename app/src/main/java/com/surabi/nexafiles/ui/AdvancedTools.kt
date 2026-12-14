@@ -347,6 +347,7 @@ fun NetworkBrowserDialog(onDismiss: () -> Unit) {
    deleteRemoteTarget = null
   }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
   dismissButton = { TextButton(onClick = { deleteRemoteTarget = null }) { Text("Cancel") } })
+ }
 }
 
 private fun humanSize(bytes: Long): String {
