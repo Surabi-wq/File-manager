@@ -63,6 +63,13 @@ fun RootBrowserDialog(onDismiss: () -> Unit) {
  var status by remember { mutableStateOf("Checking root authorization…") }
  var available by remember { mutableStateOf(false) }
  var refresh by remember { mutableIntStateOf(0) }
+ var newFolder by remember { mutableStateOf("") }
+ var renameTarget by remember { mutableStateOf<RootEntry?>(null) }
+ var renameValue by remember { mutableStateOf("") }
+ var deleteTarget by remember { mutableStateOf<RootEntry?>(null) }
+ var copyTarget by remember { mutableStateOf<RootEntry?>(null) }
+ var copyDestination by remember { mutableStateOf("") }
+ val scope = rememberCoroutineScope()
  LaunchedEffect(path, refresh) {
   status = "Loading…"
   val result = withContext(Dispatchers.IO) { runCatching { RootAccess.isAvailable() to RootAccess.list(path) } }
@@ -70,7 +77,7 @@ fun RootBrowserDialog(onDismiss: () -> Unit) {
    .onFailure { available = false; status = it.localizedMessage ?: "Root access unavailable." }
  }
  AlertDialog(onDismissRequest = onDismiss, title = { Text("Root explorer") },
-  text = { Column(Modifier.heightIn(max = 500.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+  text = { Column(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
    Text(path, style = MaterialTheme.typography.labelMedium)
    if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.error)
    if (available) {
@@ -78,12 +85,34 @@ fun RootBrowserDialog(onDismiss: () -> Unit) {
      TextButton(onClick = { path = path.substringBeforeLast('/', "").ifBlank { "/" } }) { Text("Up") }
      TextButton(onClick = { refresh++ }) { Text("Refresh") }
     }
-    LazyColumn(Modifier.heightIn(max = 360.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+     OutlinedTextField(newFolder, { newFolder = it }, modifier = Modifier.weight(1f), label = { Text("New folder") }, singleLine = true)
+     TextButton(onClick = {
+      val name = newFolder.trim()
+      if (name.isNotBlank() && !name.contains('/')) scope.launch {
+       val result = withContext(Dispatchers.IO) { runCatching { RootAccess.mkdir(path.trimEnd('/') + "/" + name) } }
+       status = result.fold({ "Folder created." }, { it.localizedMessage ?: "Create failed." })
+       newFolder = ""; refresh++
+      }
+     }) { Text("Create") }
+    }
+    LazyColumn(Modifier.heightIn(max = 330.dp)) {
      items(entries, key = { it.path }) { item ->
+      var menu by remember { mutableStateOf(false) }
       ListItem(
        headlineContent = { Text(item.name, maxLines = 1) },
        supportingContent = { Text(item.permissions + " · " + if (item.directory) "Folder" else humanSize(item.size)) },
        leadingContent = { Icon(if (item.directory) Icons.Default.Folder else Icons.Default.InsertDriveFile, null) },
+       trailingContent = {
+        Box {
+         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Root item actions") }
+         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+          DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; renameTarget = item; renameValue = item.name })
+          DropdownMenuItem(text = { Text("Copy path") }, onClick = { menu = false; copyTarget = item; copyDestination = path.trimEnd('/') + "/" + item.name + ".copy" })
+          DropdownMenuItem(text = { Text("Delete") }, onClick = { menu = false; deleteTarget = item })
+         }
+        }
+       },
        modifier = Modifier.clickable(enabled = item.directory) { path = item.path }
       )
      }
@@ -91,6 +120,44 @@ fun RootBrowserDialog(onDismiss: () -> Unit) {
    }
   } },
   confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } })
+ renameTarget?.let { item ->
+  AlertDialog(onDismissRequest = { renameTarget = null }, title = { Text("Rename root item") },
+   text = { OutlinedTextField(renameValue, { renameValue = it }, label = { Text("New name") }, singleLine = true) },
+   confirmButton = { TextButton(onClick = {
+    val name = renameValue.trim()
+    if (name.isNotBlank() && !name.contains('/')) scope.launch {
+     val target = item.path.substringBeforeLast('/', "").ifBlank { "/" } + "/" + name
+     val result = withContext(Dispatchers.IO) { runCatching { RootAccess.rename(item.path, target) } }
+     status = result.fold({ "Renamed." }, { it.localizedMessage ?: "Rename failed." }); refresh++
+    }
+    renameTarget = null
+   }) { Text("Rename") } },
+   dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("Cancel") } })
+ }
+ deleteTarget?.let { item ->
+  AlertDialog(onDismissRequest = { deleteTarget = null }, title = { Text("Delete with root privileges?") },
+   text = { Text("Delete " + item.path + " permanently? Android system paths are protected. This operation cannot be undone.") },
+   confirmButton = { TextButton(onClick = {
+    scope.launch {
+     val result = withContext(Dispatchers.IO) { runCatching { RootAccess.delete(item.path) } }
+     status = result.fold({ "Deleted." }, { it.localizedMessage ?: "Delete failed." }); refresh++
+    }
+    deleteTarget = null
+   }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
+   dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } })
+ }
+ copyTarget?.let { item ->
+  AlertDialog(onDismissRequest = { copyTarget = null }, title = { Text("Copy with root privileges") },
+   text = { OutlinedTextField(copyDestination, { copyDestination = it }, label = { Text("Destination path") }) },
+   confirmButton = { TextButton(onClick = {
+    scope.launch {
+     val result = withContext(Dispatchers.IO) { runCatching { RootAccess.copy(item.path, copyDestination.trim()) } }
+     status = result.fold({ "Copied." }, { it.localizedMessage ?: "Copy failed." }); refresh++
+    }
+    copyTarget = null
+   }) { Text("Copy") } },
+   dismissButton = { TextButton(onClick = { copyTarget = null }) { Text("Cancel") } })
+ }
 }
 
 @Composable
