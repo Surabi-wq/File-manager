@@ -59,12 +59,19 @@ fun MtpExplorerDialog(onDismiss: () -> Unit) {
   val parent = stack.last().first
   scope.launch {
    busy = true
-   val result = withContext(Dispatchers.IO) { runCatching {
-    (device.getObjectHandles(storageId, 0, parent) ?: intArrayOf()).mapNotNull { handle ->
-     device.getObjectInfo(handle)?.let { info -> MtpRow(handle, info.name, info.format == MtpConstants.FORMAT_ASSOCIATION, info.compressedSizeLong) }
-    }.sortedWith(compareByDescending<MtpRow> { it.folder }.thenBy { it.name.lowercase() })
-   } }
-   result.onSuccess { rows = it; status = "" }.onFailure { status = it.localizedMessage ?: "MTP listing failed." }
+   val result: Result<List<MtpRow>> = withContext(Dispatchers.IO) {
+    try {
+     val handles: IntArray = device.getObjectHandles(storageId, 0, parent) ?: intArrayOf()
+     val mapped = ArrayList<MtpRow>()
+     for (handle in handles) {
+      val info = device.getObjectInfo(handle)
+      if (info != null) mapped.add(MtpRow(handle, info.name, info.format == MtpConstants.FORMAT_ASSOCIATION, info.compressedSizeLong))
+     }
+     Result.success(mapped.sortedWith(compareByDescending<MtpRow> { it.folder }.thenBy { it.name.lowercase() }))
+    } catch (failure: Throwable) { Result.failure(failure) }
+   }
+   result.onSuccess { found -> rows = found; status = "" }
+    .onFailure { failure -> status = failure.localizedMessage ?: "MTP listing failed." }
    busy = false
   }
  }
@@ -205,23 +212,17 @@ fun MtpExplorerDialog(onDismiss: () -> Unit) {
    val device = mtp
    if (device != null && folderName.isNotBlank()) scope.launch {
     busy = true
-    val result: Result<List<MtpRow>> = withContext(Dispatchers.IO) {
-     runCatching<List<MtpRow>> {
-      val handles: IntArray = device.getObjectHandles(storageId, 0, parent) ?: intArrayOf()
-      val mapped: List<MtpRow> = handles.mapNotNull { handle: Int ->
-       val info: MtpObjectInfo? = device.getObjectInfo(handle)
-       if (info == null) null else MtpRow(handle, info.name, info.format == MtpConstants.FORMAT_ASSOCIATION, info.compressedSizeLong)
-      }
-      mapped.sortedWith(compareByDescending<MtpRow> { it.folder }.thenBy { it.name.lowercase() })
-     }
-    }
-    result.onSuccess { found: List<MtpRow> -> rows = found; status = "" }
-     .onFailure { failure: Throwable -> status = failure.localizedMessage ?: "MTP listing failed." }
+    val result = withContext(Dispatchers.IO) { runCatching {
+     val info = MtpObjectInfo.Builder().setStorageId(storageId).setParent(stack.last().first)
+      .setName(folderName.trim()).setFormat(MtpConstants.FORMAT_ASSOCIATION)
+      .setAssociationType(MtpConstants.ASSOCIATION_TYPE_GENERIC_FOLDER).setCompressedSize(0).build()
+     device.sendObjectInfo(info) ?: error("MTP device refused folder creation.")
+    } }
     busy = false; status = result.fold({ "Folder created." }, { it.localizedMessage ?: "Folder creation failed." }); folderName = ""; refresh()
    }
    createFolder = false
   }) { Text("Create") } }, dismissButton = { TextButton(onClick = { createFolder = false }) { Text("Cancel") } })
- deleteTarget?.let { row -> AlertDialog(onDismissRequest = { deleteTarget = null }, title = { Text("Delete MTP item?") },
+  deleteTarget?.let { row -> AlertDialog(onDismissRequest = { deleteTarget = null }, title = { Text("Delete MTP item?") },
   text = { Text("Delete " + row.name + " from the connected device?") },
   confirmButton = { TextButton(onClick = {
    val device = mtp
